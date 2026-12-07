@@ -27,6 +27,7 @@ th{background:#eee}
 .arch{opacity:.45}
 .pic img{width:100%;height:100%;object-fit:contain;display:block}
 .pic{cursor:pointer;padding:0}
+.pic.filled{border:none;margin:0;align-items:center;justify-content:center}
 .ph{margin:10px;font-size:14px;color:#888}
 .fileinp{display:none}
 .arch td,.arch .op{opacity:.45}
@@ -126,7 +127,7 @@ function opHtml(o) {
         <div>SHOPRATE: <span contenteditable data-k="o:${o.id}:shoprate">${esc(o.shoprate)}</span></div>
       </div>
     </div>
-    <label class="pic">${o.photo ? `<img src="${o.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="o:${o.id}"></label>
+    <label class="pic${o.photo ? ' filled' : ''}">${o.photo ? `<img src="${o.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="o:${o.id}"></label>
   </div>`;
 }
 
@@ -138,7 +139,7 @@ function blankHtml(b) {
         <div class="note" contenteditable data-k="b:${b.id}:text">${esc(b.text)}</div>
       </div>
     </div>
-    <label class="pic">${b.photo ? `<img src="${b.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="b:${b.id}"></label>
+    <label class="pic${b.photo ? ' filled' : ''}">${b.photo ? `<img src="${b.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="b:${b.id}"></label>
   </div>`;
 }
 
