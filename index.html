@@ -25,6 +25,10 @@ th{background:#eee}
 .op .row{margin:6px 0}
 .pic{height:200px;border:1px dashed #999;display:flex;align-items:center;justify-content:center;color:#888;font-size:12px;margin-top:10px}
 .arch{opacity:.45}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic{cursor:pointer;padding:0}
+.ph{margin:10px;font-size:14px;color:#888}
+.fileinp{display:none}
 .arch td,.arch .op{opacity:.45}
 .band{color:#c00;background:#fff;font-size:14px}
 th{background:#fff}
@@ -43,6 +47,7 @@ th{background:#fff}
   .op{break-after:page;max-width:none;margin:0;border:none}
   .op:last-child{break-after:auto}
   .op.arch,tr.arch{display:none}
+  .ph{display:none}
   .pic{height:128mm;border:1px solid #000}
   [contenteditable]:focus{background:none}
   @page{size:A4 landscape;margin:10mm}
@@ -55,6 +60,7 @@ th{background:#fff}
   <button class="btn" data-act="add" data-k="abono">+ ABONO row</button>
   <button class="btn" data-act="add" data-k="kulang">+ KULANG row</button>
   <button class="btn" data-act="add" data-k="ops">+ Operator</button>
+  <button class="btn" data-act="addblank">+ Blank page</button>
   <button class="btn" id="printBtn">Print / Save as PDF</button>
   <span class="hint">I-click ang text para i-edit. Sa print, ang tables ay sa sariling page at isang operator bawat page.</span>
 </div>
@@ -92,6 +98,7 @@ function defaults() {
 
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch (e) { S = defaults(); }
+S.blank = S.blank || [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ---------- RENDER ---------- */
@@ -119,7 +126,19 @@ function opHtml(o) {
         <div>SHOPRATE: <span contenteditable data-k="o:${o.id}:shoprate">${esc(o.shoprate)}</span></div>
       </div>
     </div>
-    <div class="pic">PICTURE</div>
+    <label class="pic">${o.photo ? `<img src="${o.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="o:${o.id}"></label>
+  </div>`;
+}
+
+function blankHtml(b) {
+  return `<div class="op">
+    <div class="op-head">
+      <div>
+        <div class="nm"><span contenteditable data-k="b:${b.id}:title">${esc(b.title)}</span></div>
+        <div class="note" contenteditable data-k="b:${b.id}:text">${esc(b.text)}</div>
+      </div>
+    </div>
+    <label class="pic">${b.photo ? `<img src="${b.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="b:${b.id}"></label>
   </div>`;
 }
 
@@ -133,7 +152,7 @@ function render() {
       ${tableHtml('ABONO', 'abono', S.abono)}
       ${tableHtml('KULANG', 'kulang', S.kulang)}
     </div>
-    ${S.ops.map(opHtml).join('')}`;
+    ${S.ops.map(opHtml).join('')}${S.blank.map(blankHtml).join('')}`;
 }
 
 /* ---------- EVENTS ---------- */
@@ -150,6 +169,9 @@ document.getElementById('sheet').addEventListener('input', e => {
   } else if (k[0] === 'o') {
     const o = S.ops.find(x => x.id === k[1]);
     if (o) o[k[2]] = v;
+  } else if (k[0] === 'b') {
+    const b = S.blank.find(x => x.id === k[1]);
+    if (b) b[k[2]] = v;
   }
   save();
 });
@@ -162,11 +184,42 @@ document.querySelector('.top').addEventListener('click', e => {
     if (key === 'ops') S.ops.push({ id: uid(), name: '', total: '', shoprate: '', note: '', archived: false });
     else S[key].push(blankRow());
   }
+  if (b.dataset.act === 'addblank') S.blank.push({ id: uid(), title: '', text: '', photo: '' });
 });
 
 
 document.querySelector('.top').addEventListener('click', e => {
-  if (e.target.closest('[data-act="add"]')) { save(); render(); }
+  if (e.target.closest('[data-act="add"],[data-act="addblank"]')) { save(); render(); }
+});
+
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = reject;
+    const fr = new FileReader();
+    fr.onload = () => { img.src = fr.result; };
+    fr.onerror = reject;
+    fr.readAsDataURL(file);
+  });
+}
+
+document.getElementById('sheet').addEventListener('change', async e => {
+  const t = e.target;
+  if (!t.dataset.photo || !t.files[0]) return;
+  const [kind, id] = t.dataset.photo.split(':');
+  let photo;
+  try { photo = await shrinkImage(t.files[0]); }
+  catch (err) { alert('Hindi mabasa ang picture. Subukan ang JPG o PNG.'); t.value = ''; return; }
+  const item = kind === 'o' ? S.ops.find(x => x.id === id) : S.blank.find(x => x.id === id);
+  if (item) { item.photo = photo; save(); render(); }
 });
 
 document.getElementById('printBtn').addEventListener('click', () => window.print());
