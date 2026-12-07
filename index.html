@@ -28,6 +28,8 @@ th{background:#eee}
 .pic img{width:100%;height:100%;object-fit:contain;display:block}
 .pic{cursor:pointer;padding:0}
 .pic.filled{border:none;margin:0;align-items:center;justify-content:center}
+.op{position:relative}
+.rmph{position:absolute;top:0;right:0;z-index:2;background:#b91c1c}
 .ph{margin:10px;font-size:14px;color:#888}
 .fileinp{display:none}
 .arch td,.arch .op{opacity:.45}
@@ -100,6 +102,11 @@ function defaults() {
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch (e) { S = defaults(); }
 S.blank = S.blank || [];
+if (!S.trimmedKulang) {
+  const last = S.kulang[S.kulang.length - 1];
+  if (last && last.cells.every(c => !c)) S.kulang.pop();
+  S.trimmedKulang = true;
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ---------- RENDER ---------- */
@@ -127,7 +134,7 @@ function opHtml(o) {
         <div>SHOPRATE: <span contenteditable data-k="o:${o.id}:shoprate">${esc(o.shoprate)}</span></div>
       </div>
     </div>
-    <label class="pic${o.photo ? ' filled' : ''}">${o.photo ? `<img src="${o.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="o:${o.id}"></label>
+    <label class="pic${o.photo ? ' filled' : ''}">${o.photo ? `<img src="${o.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="o:${o.id}"></label>${o.photo ? `<button class="btn small noprint rmph" data-act="rmphoto" data-k="o:${o.id}">Remove photo</button>` : ''}
   </div>`;
 }
 
@@ -139,17 +146,13 @@ function blankHtml(b) {
         <div class="note" contenteditable data-k="b:${b.id}:text">${esc(b.text)}</div>
       </div>
     </div>
-    <label class="pic${b.photo ? ' filled' : ''}">${b.photo ? `<img src="${b.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="b:${b.id}"></label>
+    <label class="pic${b.photo ? ' filled' : ''}">${b.photo ? `<img src="${b.photo}">` : '<span class="ph">Click to upload a photo</span>'}<input class="fileinp" type="file" accept="image/*" data-photo="b:${b.id}"></label>${b.photo ? `<button class="btn small noprint rmph" data-act="rmphoto" data-k="b:${b.id}">Remove photo</button>` : ''}
   </div>`;
 }
 
 function render() {
   document.getElementById('sheet').innerHTML = `
     <div class="tbls">
-      <div class="title">
-        <h1 contenteditable data-k="title">${esc(S.title)}</h1>
-        <div contenteditable data-k="week">${esc(S.week)}</div>
-      </div>
       ${tableHtml('ABONO', 'abono', S.abono)}
       ${tableHtml('KULANG', 'kulang', S.kulang)}
     </div>
@@ -221,6 +224,15 @@ document.getElementById('sheet').addEventListener('change', async e => {
   catch (err) { alert('Hindi mabasa ang picture. Subukan ang JPG o PNG.'); t.value = ''; return; }
   const item = kind === 'o' ? S.ops.find(x => x.id === id) : S.blank.find(x => x.id === id);
   if (item) { item.photo = photo; save(); render(); }
+});
+
+document.getElementById('sheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-act="rmphoto"]');
+  if (!b) return;
+  e.preventDefault();
+  const [kind, id] = b.dataset.k.split(':');
+  const item = kind === 'o' ? S.ops.find(x => x.id === id) : S.blank.find(x => x.id === id);
+  if (item) { item.photo = ''; save(); render(); }
 });
 
 document.getElementById('printBtn').addEventListener('click', () => window.print());
